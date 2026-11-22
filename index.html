@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chasseur de Primitives</title>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Segoe UI',sans-serif;background:linear-gradient(135deg,#1e1b4b,#4338ca,#7c3aed);
+       min-height:100vh;color:#fff;display:flex;justify-content:center;align-items:center;padding:15px}
+  .card{background:rgba(255,255,255,.1);backdrop-filter:blur(10px);border-radius:24px;
+        padding:28px;max-width:720px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+  h1{text-align:center;font-size:2rem;margin-bottom:5px}
+  h3{margin:12px 0 6px}
+  .sub{text-align:center;opacity:.8;margin-bottom:20px}
+  .hud{display:flex;justify-content:space-between;margin-bottom:15px;font-weight:bold;flex-wrap:wrap;gap:8px}
+  .hud span{background:rgba(0,0,0,.3);padding:6px 14px;border-radius:20px}
+  .bar{height:10px;background:rgba(0,0,0,.3);border-radius:5px;overflow:hidden;margin-bottom:20px}
+  .bar div{height:100%;width:100%;background:linear-gradient(90deg,#22c55e,#eab308,#ef4444);
+           transform-origin:left;transition:transform .1s linear}
+  .question{background:#fff;color:#1e1b4b;border-radius:16px;padding:22px;text-align:center;
+            font-size:1.4rem;margin-bottom:20px}
+  .question small{display:block;font-size:.9rem;color:#6b7280;margin-bottom:8px}
+  .choices{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .choice{background:rgba(255,255,255,.95);color:#1e1b4b;border:3px solid transparent;border-radius:14px;
+          padding:16px;font-size:1.1rem;cursor:pointer;transition:.2s}
+  .choice:hover:not(:disabled){transform:translateY(-3px);border-color:#a78bfa}
+  .choice.ok{background:#22c55e;color:#fff}
+  .choice.ko{background:#ef4444;color:#fff}
+  .choice:disabled{cursor:default}
+  .feedback{margin-top:18px;padding:15px;border-radius:12px;background:rgba(0,0,0,.3);display:none;line-height:1.7}
+  button.main{display:block;margin:12px auto 0;background:#fbbf24;color:#1e1b4b;border:none;
+              padding:12px 26px;border-radius:30px;font-size:1.05rem;font-weight:bold;cursor:pointer;width:100%;max-width:460px}
+  button.main:hover{background:#f59e0b}
+  button.alt{background:#a78bfa;color:#fff}
+  button.alt:hover{background:#8b5cf6}
+  .hidden{display:none}
+  .center{text-align:center}
+  .memo{background:rgba(0,0,0,.25);padding:15px;border-radius:12px;margin:15px 0;font-size:.95rem;line-height:2}
+  input[type=text]{padding:10px;border-radius:10px;border:none;font-size:1rem;width:100%;max-width:300px;margin:6px}
+  table{width:100%;border-collapse:collapse;margin:10px 0}
+  td,th{padding:6px 10px;border-bottom:1px solid rgba(255,255,255,.2);text-align:left}
+  .duel{display:flex;gap:10px;margin-bottom:12px}
+  .duel div{flex:1;padding:8px;border-radius:12px;background:rgba(0,0,0,.3);text-align:center;font-weight:bold}
+  .duel .active{background:#fbbf24;color:#1e1b4b}
+  .homeBtn{position:fixed;top:12px;left:12px;z-index:100;background:rgba(0,0,0,.45);color:#fff;
+           border:2px solid rgba(255,255,255,.4);border-radius:30px;padding:8px 16px;
+           font-size:.95rem;font-weight:bold;cursor:pointer;transition:.2s}
+  .homeBtn:hover{background:#fbbf24;color:#1e1b4b}
+  @media(max-width:520px){.choices{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<button class="homeBtn hidden" id="homeBtn" onclick="goHome()">🏠 Accueil</button>
+
+<div class="card">
+  <h1>🎯 Chasseur de Primitives</h1>
+  <p class="sub">Terminale – Spécialité Mathématiques</p>
+
+  <!-- ACCUEIL -->
+  <div id="home">
+    <div class="memo" id="memo"></div>
+    <h3>🎮 Modes solo</h3>
+    <button class="main" onclick="start('prim',1)">🌱 Primitives – Niveau 1 : les bases</button>
+    <button class="main" onclick="start('prim',2)">🔥 Primitives – Niveau 2 : formes composées</button>
+    <button class="main" onclick="start('prim',3)">💀 Primitives – Niveau 3 : expert</button>
+    <button class="main alt" onclick="start('const',1)">🧮 Mode Constante C</button>
+    <button class="main alt" onclick="start('integ',1)">∫ Mode Intégrale</button>
+    <button class="main alt" onclick="start('detec',1)">🕵️ Mode Détective</button>
+    <h3>👥 Multijoueur</h3>
+    <button class="main" onclick="showDuelSetup()">⚔️ Duel à 2 joueurs</button>
+    <h3>🏆 Classement</h3>
+    <button class="main alt" onclick="showScores()">Voir le classement</button>
+  </div>
+
+  <!-- SETUP DUEL -->
+  <div id="duelSetup" class="hidden center">
+    <h2>⚔️ Duel à 2 joueurs</h2>
+    <p>20 questions, à tour de rôle sur le même écran.</p>
+    <input type="text" id="p1" placeholder="Pseudo joueur 1" maxlength="12"><br>
+    <input type="text" id="p2" placeholder="Pseudo joueur 2" maxlength="12">
+    <button class="main" onclick="startDuel()">Lancer le duel !</button>
+    <button class="main alt" onclick="goHome()">⬅ Retour</button>
+  </div>
+
+  <!-- JEU -->
+  <div id="game" class="hidden">
+    <div class="duel hidden" id="duelBar"><div id="d1"></div><div id="d2"></div></div>
+    <div class="hud">
+      <span id="lives">❤️❤️❤️</span>
+      <span id="score">Score : 0</span>
+      <span id="combo">Série : 0</span>
+      <span id="qn">1/10</span>
+    </div>
+    <div class="bar"><div id="timer"></div></div>
+    <div class="question"><small id="consigne"></small><div id="fx"></div></div>
+    <div class="choices" id="choices"></div>
+    <div class="feedback" id="fb"></div>
+    <button class="main hidden" id="next" onclick="nextQ()">Suivant ➜</button>
+  </div>
+
+  <!-- FIN -->
+  <div id="end" class="hidden center">
+    <h2 id="endTitle"></h2>
+    <p style="font-size:1.3rem;margin:15px 0" id="endScore"></p>
+    <p id="endMsg"></p>
+    <div id="saveBox">
+      <input type="text" id="pseudo" placeholder="Ton pseudo" maxlength="12">
+      <button class="main" onclick="saveScore()">💾 Enregistrer mon score</button>
+    </div>
+    <button class="main alt" onclick="showScores()">🏆 Classement</button>
+    <button class="main" onclick="goHome()">🔄 Rejouer / Accueil</button>
+  </div>
+
+  <!-- CLASSEMENT -->
+  <div id="scores" class="hidden">
+    <h2 class="center">🏆 Classement</h2>
+    <div id="scoreTable"></div>
+    <button class="main alt" onclick="clearScores()">🗑 Effacer le classement</button>
+    <button class="main" onclick="goHome()">⬅ Retour</button>
+  </div>
+</div>
+
+<script>
+/* ============ OUTILS ============ */
+const $=id=>document.getElementById(id);
+const tex=s=>katex.renderToString(s,{throwOnError:false});
+const ri=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+const rnz=(a,b)=>{let x=0;while(!x)x=ri(a,b);return x};
+const gcd=(a,b)=>b?gcd(b,a%b):Math.abs(a);
+const sg=n=>n>=0?'+'+n:''+n;
+function shuffle(a){for(let i=a.length-1;i>0;i--){let j=ri(0,i);[a[i],a[j]]=[a[j],a[i]]}return a}
+
+// fraction exacte
+function fr(n,d=1){let g=gcd(n,d)||1;n/=g;d/=g;if(d<0){n=-n;d=-d}return{n,d}}
+const fadd=(a,b)=>fr(a.n*b.d+b.n*a.d,a.d*b.d);
+const fsub=(a,b)=>fr(a.n*b.d-b.n*a.d,a.d*b.d);
+const fmul=(a,b)=>fr(a.n*b.n,a.d*b.d);
+function ftex(f){if(f.d===1)return''+f.n;return(f.n<0?'-':'')+'\\frac{'+Math.abs(f.n)+'}{'+f.d+'}'}
+
+const co=(c,t,first=true)=>{if(c===0)return'';let s=c<0?'-':(first?'':'+');let a=Math.abs(c);return s+(a===1&&t?'':a)+t};
+const fracCo=(n,d,t)=>{let f=fr(n,d);if(f.n===0)return'0';if(f.d===1){if(f.n===1)return t;if(f.n===-1)return'-'+t;return f.n+t}
+  return(f.n<0?'-':'')+'\\frac{'+Math.abs(f.n)+'}{'+f.d+'}'+t};
+
+/* ============ MODE PRIMITIVES ============ */
+const gens={
+1:[
+ ()=>{let n=ri(2,5),a=rnz(-6,6);
+  return{f:`f(x)=${co(a,'x^'+n)}`,good:fracCo(a,n+1,'x^'+(n+1)),
+   bad:[co(a*n,'x^'+(n-1)),fracCo(a,n,'x^'+(n+1)),co(a,'x^'+(n+1))],
+   expl:`Primitive de $x^n$ : $\\frac{x^{n+1}}{n+1}$. Ici n=${n}.`}},
+ ()=>{let a=rnz(-5,5),b=rnz(-8,8);
+  return{f:`f(x)=${co(a,'x^2')}${b>0?'+':''}${b}x`,
+   good:`${fracCo(a,3,'x^3')}${(b>0?'+':'')+fracCo(b,2,'x^2')}`,
+   bad:[`${co(2*a,'x')}${b>0?'+':''}${b}`,`${fracCo(a,2,'x^3')}${(b>0?'+':'')+fracCo(b,2,'x^2')}`,`${fracCo(a,3,'x^3')}${b>0?'+':''}${b}x^2`],
+   expl:`Terme à terme : $x^2\\to\\frac{x^3}{3}$ et $x\\to\\frac{x^2}{2}$.`}},
+ ()=>{let a=rnz(1,6);
+  return{f:`f(x)=\\dfrac{${a}}{x},\\ x>0`,good:`${a===1?'':a}\\ln(x)`,
+   bad:[`-\\dfrac{${a}}{x^2}`,`${a}\\ln(x)+${a}x`,`${a}e^{x}`],
+   expl:`Une primitive de $\\frac1x$ sur $]0;+\\infty[$ est $\\ln x$.`}},
+ ()=>{let a=rnz(1,5);
+  return{f:`f(x)=${a===1?'':a}e^{x}`,good:`${a===1?'':a}e^{x}`,
+   bad:[`${a===1?'':a}xe^{x}`,`${a===1?'':a}e^{x-1}`,`${a}\\ln(x)`],
+   expl:`L'exponentielle est sa propre primitive.`}},
+ ()=>{let a=rnz(2,6);
+  return{f:`f(x)=\\dfrac{${a}}{x^2},\\ x>0`,good:`-\\dfrac{${a}}{x}`,
+   bad:[`\\dfrac{${a}}{x}`,`-\\dfrac{${a}}{x^3}`,`${a}\\ln(x^2)`],
+   expl:`$\\frac1{x^2}$ a pour primitive $-\\frac1x$.`}},
+ ()=>{let a=rnz(2,5);
+  return{f:`f(x)=${a}\\cos(x)-\\sin(x)`,good:`${a}\\sin(x)+\\cos(x)`,
+   bad:[`-${a}\\sin(x)+\\cos(x)`,`${a}\\sin(x)-\\cos(x)`,`-${a}\\sin(x)-\\cos(x)`],
+   expl:`$\\cos\\to\\sin$ et $\\sin\\to-\\cos$.`}}
+],
+2:[
+ ()=>{let a=rnz(2,4),b=rnz(1,5),n=ri(2,4);
+  return{f:`f(x)=(${a}x+${b})^{${n}}`,good:`\\dfrac{(${a}x+${b})^{${n+1}}}{${a*(n+1)}}`,
+   bad:[`\\dfrac{(${a}x+${b})^{${n+1}}}{${n+1}}`,`${n}(${a}x+${b})^{${n-1}}`,`\\dfrac{(${a}x+${b})^{${n+1}}}{${a}}`],
+   expl:`Forme $u'u^n$, $u=${a}x+${b}$, $u'=${a}$ : on divise par $${a}\\times${n+1}$.`}},
+ ()=>{let a=rnz(2,5),b=rnz(1,6);
+  return{f:`f(x)=\\dfrac{${2*a}x}{x^2+${b}}`,good:`${a}\\ln(x^2+${b})`,
+   bad:[`\\ln(x^2+${b})`,`${2*a}\\ln(x^2+${b})`,`\\dfrac{${a}}{x^2+${b}}`],
+   expl:`$f=${a}\\times\\frac{u'}{u}$, $u=x^2+${b}>0$ : primitive $${a}\\ln(u)$.`}},
+ ()=>{let a=rnz(2,4);
+  return{f:`f(x)=${2*a}x\\,e^{x^2}`,good:`${a}e^{x^2}`,
+   bad:[`${2*a}e^{x^2}`,`e^{x^2}`,`${a}x^2e^{x^2}`],
+   expl:`$f=${a}u'e^{u}$, $u=x^2$ : primitive $${a}e^{u}$.`}},
+ ()=>{let a=rnz(2,5);
+  return{f:`f(x)=\\dfrac{${a}}{\\sqrt{${a}x+1}}`,good:`2\\sqrt{${a}x+1}`,
+   bad:[`\\sqrt{${a}x+1}`,`\\dfrac{2}{\\sqrt{${a}x+1}}`,`${a}\\sqrt{${a}x+1}`],
+   expl:`$\\frac{u'}{\\sqrt u}$ a pour primitive $2\\sqrt u$.`}},
+ ()=>{let b=rnz(2,5);
+  return{f:`f(x)=\\dfrac{2x}{(x^2+${b})^2}`,good:`-\\dfrac{1}{x^2+${b}}`,
+   bad:[`\\dfrac{1}{x^2+${b}}`,`\\ln\\left((x^2+${b})^2\\right)`,`-\\dfrac{2}{(x^2+${b})^3}`],
+   expl:`$\\frac{u'}{u^2}$ a pour primitive $-\\frac1u$.`}}
+],
+3:[
+ ()=>{let a=rnz(2,5),b=rnz(-4,4);
+  return{f:`f(x)=e^{${a}x${sg(b)}}`,good:`\\dfrac{1}{${a}}e^{${a}x${sg(b)}}`,
+   bad:[`${a}e^{${a}x${sg(b)}}`,`e^{${a}x${sg(b)}}`,`\\dfrac{1}{${a}}e^{${a}x}`],
+   expl:`$u'e^u$ avec $u'=${a}$ : on divise par ${a}.`}},
+ ()=>{let a=rnz(2,5);
+  return{f:`f(x)=\\cos(${a}x)`,good:`\\dfrac{\\sin(${a}x)}{${a}}`,
+   bad:[`${a}\\sin(${a}x)`,`-\\dfrac{\\sin(${a}x)}{${a}}`,`\\sin(${a}x)`],
+   expl:`Primitive de $\\cos(ax+b)$ : $\\frac1a\\sin(ax+b)$.`}},
+ ()=>{let a=rnz(2,5);
+  return{f:`f(x)=\\sin(${a}x+1)`,good:`-\\dfrac{\\cos(${a}x+1)}{${a}}`,
+   bad:[`\\dfrac{\\cos(${a}x+1)}{${a}}`,`-${a}\\cos(${a}x+1)`,`-\\cos(${a}x+1)`],
+   expl:`Primitive de $\\sin(ax+b)$ : $-\\frac1a\\cos(ax+b)$.`}},
+ ()=>({f:`f(x)=\\dfrac{\\cos(x)}{\\sin(x)},\\ x\\in]0;\\pi[`,good:`\\ln(\\sin x)`,
+   bad:[`-\\ln(\\sin x)`,`\\ln(\\cos x)`,`\\dfrac{1}{\\sin x}`],
+   expl:`$\\frac{u'}{u}$ avec $u=\\sin x>0$ sur $]0;\\pi[$.`}),
+ ()=>{let a=rnz(2,4);
+  return{f:`f(x)=\\sin(x)\\cos^{${a}}(x)`,good:`-\\dfrac{\\cos^{${a+1}}(x)}{${a+1}}`,
+   bad:[`\\dfrac{\\cos^{${a+1}}(x)}{${a+1}}`,`-\\cos^{${a+1}}(x)`,`\\dfrac{\\sin^{2}(x)\\cos^{${a}}(x)}{2}`],
+   expl:`$u=\\cos x$, $u'=-\\sin x$ : $f=-u'u^{${a}}$, primitive $-\\frac{u^{${a+1}}}{${a+1}}$.`}},
+ ()=>({f:`f(x)=\\dfrac{1}{x\\ln(x)},\\ x>1`,good:`\\ln(\\ln x)`,
+   bad:[`\\ln^2(x)`,`\\dfrac{1}{\\ln x}`,`\\ln(x)\\ln(x)`],
+   expl:`$u=\\ln x$, $u'=\\frac1x$ : $f=\\frac{u'}{u}$, primitive $\\ln(u)$.`})
+]};
+
+/* ============ MODE CONSTANTE C ============ */
+function genConst(){
+  const type=ri(1,3);
+  if(type===1){
+    let a=rnz(-3,3)*3,b=rnz(-4,4)*2,c=rnz(-5,5),x0=ri(-2,2),y0=ri(-6,6);
+    let P=a/3*x0**3+b/2*x0**2+c*x0, C=y0-P;
+    return{f:`f(x)=${co(a,'x^2')}${co(b,'x',false)}${c?sg(c):''}`,
+      cond:`F(${x0})=${y0}`,good:''+C,
+      bad:[''+(C+ri(1,3)),''+(-C||C+4),''+(y0+P)],
+      expl:`$F(x)=${co(a/3,'x^3')}${co(b/2,'x^2',false)}${co(c,'x',false)}+C$. $F(${x0})=${P}+C=${y0}$ donc $C=${y0}-(${P})=${C}$.`};
+  }
+  if(type===2){
+    let a=rnz(-4,4),b=rnz(-3,3),y0=ri(-5,5);
+    let C=y0-a;
+    return{f:`f(x)=${co(a,'e^{x}')}${b?sg(b):''}`,cond:`F(0)=${y0}`,good:''+C,
+      bad:[''+(y0+a),''+y0,''+(C+ri(1,3))],
+      expl:`$F(x)=${co(a,'e^{x}')}${co(b,'x',false)}+C$. $F(0)=${a}+C=${y0}$ donc $C=${C}$.`};
+  }
+  let a=rnz(1,5),b=rnz(-4,4),y0=ri(-5,5);
+  let C=y0-b;
+  return{f:`f(x)=\\dfrac{${a}}{x}${b?sg(b):''},\\ x>0`,cond:`F(1)=${y0}`,good:''+C,
+    bad:[''+(y0+b),''+y0,''+(C+ri(1,3))],
+    expl:`$F(x)=${a}\\ln x${co(b,'x',false)}+C$. Comme $\\ln 1=0$ : $F(1)=${b}+C=${y0}$ donc $C=${C}$.`};
+}
+
+/* ============ MODE INTÉGRALE ============ */
+function genInteg(){
+  const type=ri(1,4);
+  if(type===1){
+    let a=rnz(-3,3),b=rnz(-4,4),c=rnz(-3,3),p=ri(-1,1),q=p+ri(1,3);
+    const F=x=>fadd(fadd(fmul(fr(a,3),fr(x**3)),fmul(fr(b,2),fr(x**2))),fr(c*x));
+    let res=fsub(F(q),F(p));
+    let sol=ftex(res);
+    let alt=[ftex(fadd(res,fr(1))),ftex(F(q)),ftex(fadd(res,fr(1,2)))];
+    return{f:`I=\\displaystyle\\int_{${p}}^{${q}}\\left(${co(a,'x^2')}${co(b,'x',false)}${c?sg(c):''}\\right)dx`,
+      good:sol,bad:alt,
+      expl:`$F(x)=${co(a,'x^3/3')}${co(b,'x^2/2',false)}${co(c,'x',false)}$. $I=F(${q})-F(${p})=${sol}$.`};
+  }
+  if(type===2){
+    let a=rnz(1,4),k=ri(2,5);
+    let val=a*(k-1);
+    return{f:`I=\\displaystyle\\int_{0}^{\\ln ${k}} ${a===1?'':a}e^{x}\\,dx`,good:''+val,
+      bad:[''+(a*k),''+(a*(k+1)),''+(val+1)],
+      expl:`$I=${a}[e^x]_0^{\\ln ${k}}=${a}(${k}-1)=${val}$.`};
+  }
+  if(type===3){
+    let a=rnz(1,5),n=ri(1,4);
+    return{f:`I=\\displaystyle\\int_{1}^{e^{${n}}} \\dfrac{${a}}{x}\\,dx`,good:''+(a*n),
+      bad:[''+a,''+(a*n+a),`${a}e^{${n}}`],
+      expl:`$I=${a}[\\ln x]_1^{e^{${n}}}=${a}(${n}-0)=${a*n}$.`};
+  }
+  let a=rnz(2,5);
+  return{f:`I=\\displaystyle\\int_{0}^{\\pi/2} ${a}\\cos(x)\\,dx`,good:''+a,
+    bad:[''+(-a),'0',`${a}\\pi/2`],
+    expl:`$I=${a}[\\sin x]_0^{\\pi/2}=${a}(1-0)=${a}$.`};
+}
+
+/* ============ MODE DÉTECTIVE ============ */
+const detecPool=[
+ ()=>{let n=ri(2,5);return{f:`x^{${n}}`,F:`\\frac{x^{${n+1}}}{${n+1}}`,wrong:[`${n}x^{${n-1}}`,`x^{${n+1}}`],why:`La primitive de $x^n$ est $\\frac{x^{n+1}}{n+1}$.`}},
+ ()=>({f:`\\frac1x`,F:`\\ln(x)`,wrong:[`-\\frac1{x^2}`,`\\ln(x^2)+x`],why:`$\\frac1x$ a pour primitive $\\ln x$ (sur $]0;+\\infty[$).`}),
+ ()=>({f:`e^{x}`,F:`e^{x}`,wrong:[`xe^{x}`,`e^{x}\\ln x`],why:`$e^x$ est sa propre primitive.`}),
+ ()=>({f:`\\cos(x)`,F:`\\sin(x)`,wrong:[`-\\sin(x)`,`\\sin(x)\\cos(x)`],why:`$\\sin'=\\cos$.`}),
+ ()=>({f:`\\sin(x)`,F:`-\\cos(x)`,wrong:[`\\cos(x)`,`\\sin^2(x)`],why:`$(-\\cos)'=\\sin$, alors que $\\cos'=-\\sin$.`}),
+ ()=>{let a=rnz(2,5);return{f:`e^{${a}x}`,F:`\\frac{1}{${a}}e^{${a}x}`,wrong:[`${a}e^{${a}x}`,`e^{${a}x}`],why:`On divise par ${a} : dériver $\\frac1{${a}}e^{${a}x}$ redonne $e^{${a}x}$.`}},
+ ()=>{let a=rnz(2,5);return{f:`\\cos(${a}x)`,F:`\\frac{\\sin(${a}x)}{${a}}`,wrong:[`${a}\\sin(${a}x)`,`-\\frac{\\sin(${a}x)}{${a}}`],why:`Il faut diviser par ${a}, pas multiplier ; signe + pour le cos.`}},
+ ()=>{let b=rnz(1,5);return{f:`\\frac{2x}{x^2+${b}}`,F:`\\ln(x^2+${b})`,wrong:[`\\frac{1}{x^2+${b}}`,`2\\ln(x^2+${b})`],why:`Forme $\\frac{u'}{u}$ : primitive $\\ln(u)$, sans coefficient ici.`}},
+ ()=>({f:`\\frac1{x^2}`,F:`-\\frac1x`,wrong:[`\\frac1x`,`\\ln(x^2)`],why:`$(-\\frac1x)'=\\frac1{x^2}$.`}),
+ ()=>{let a=rnz(2,4);return{f:`${2*a}x`,F:`${a}x^2`,wrong:[`${2*a}x^2`,`${a}x`],why:`$x\\to\\frac{x^2}{2}$ donc $${2*a}x\\to${a}x^2$.`}}
+];
+function genDetec(){
+  let picks=shuffle([...Array(detecPool.length).keys()]).slice(0,4).map(i=>detecPool[i]());
+  let k=ri(0,3);
+  const items=picks.map((p,i)=>{
+    if(i===k){let w=p.wrong[ri(0,p.wrong.length-1)];return{t:`f(x)=${p.f}\\ \\Rightarrow\\ F(x)=${w}`,ok:true,why:p.why,good:p.F}}
+    return{t:`f(x)=${p.f}\\ \\Rightarrow\\ F(x)=${p.F}`,ok:false}});
+  const bad=items[k];
+  return{detec:true,items,expl:`L'erreur : ${bad.why} La bonne primitive était $F(x)=${bad.good}$.`};
+}
+
+/* ============ ÉTAT ============ */
+let mode,level,qi,score,lives,combo,cur,tmr,tleft,TOTAL=10,TIME=30;
+let duel=false,players=[],pScore=[0,0],turn=0,TOTAL_DUEL=20;
+
+function hideAll(){
+  ['home','duelSetup','game','end','scores'].forEach(i=>$(i).classList.add('hidden'));
+  $('homeBtn').classList.remove('hidden');
+}
+
+function goHome(){
+  if(!$('game').classList.contains('hidden') &&
+     !confirm('Quitter la partie en cours ? Ta progression sera perdue.'))return;
+  clearInterval(tmr);
+  hideAll();
+  duel=false;TIME=30;
+  $('duelBar').classList.add('hidden');
+  $('homeBtn').classList.add('hidden');
+  $('home').classList.remove('hidden');
+  window.scrollTo(0,0);
+}
+
+function start(m,l){mode=m;level=l;qi=0;score=0;lives=3;combo=0;duel=false;TIME=30;
+  $('duelBar').classList.add('hidden');hideAll();$('game').classList.remove('hidden');nextQ()}
+
+function showDuelSetup(){hideAll();$('duelSetup').classList.remove('hidden')}
+function startDuel(){
+  players=[$('p1').value.trim()||'Joueur 1',$('p2').value.trim()||'Joueur 2'];
+  duel=true;pScore=[0,0];turn=0;qi=0;lives=99;combo=0;score=0;mode='mix';TIME=25;
+  hideAll();$('game').classList.remove('hidden');$('duelBar').classList.remove('hidden');nextQ()}
+
+function pickMode(){
+  if(mode!=='mix')return mode;
+  return['prim','const','integ','detec'][ri(0,3)];
+}
+
+function genQuestion(){
+  const m=pickMode();
+  if(m==='prim'){
+    const lv=duel?ri(1,3):level;
+    const g=gens[lv][ri(0,gens[lv].length-1)]();
+    const bads=[...new Set(g.bad.filter(b=>b!==g.good))].slice(0,3);
+    return{consigne:'Quelle est une primitive de f ?',fx:g.f,
+      opts:[{t:'F(x)='+g.good+'+C',ok:true},...bads.map(b=>({t:'F(x)='+b+'+C',ok:false}))],expl:g.expl};
+  }
+  if(m==='const'){
+    const g=genConst();
+    const bads=[...new Set(g.bad.filter(b=>b!==g.good))].slice(0,3);
+    while(bads.length<3){let v=''+(parseInt(g.good)+ri(4,9));if(v!==g.good&&!bads.includes(v))bads.push(v)}
+    return{consigne:'F est la primitive de f vérifiant la condition. Que vaut la constante C ?',
+      fx:g.f+'\\quad\\text{et}\\quad '+g.cond,
+      opts:[{t:'C='+g.good,ok:true},...bads.map(b=>({t:'C='+b,ok:false}))],expl:g.expl};
+  }
+  if(m==='integ'){
+    const g=genInteg();
+    let bads=[...new Set(g.bad.filter(b=>b!==g.good))].slice(0,3);
+    let tries=0;while(bads.length<3&&tries++<20){let v=''+ri(-9,12);if(v!==g.good&&!bads.includes(v))bads.push(v)}
+    return{consigne:'Calcule la valeur exacte de l’intégrale.',fx:g.f,
+      opts:[{t:'I='+g.good,ok:true},...bads.map(b=>({t:'I='+b,ok:false}))],expl:g.expl};
+  }
+  const g=genDetec();
+  return{consigne:'🕵️ Une seule de ces affirmations est FAUSSE. Laquelle ?',fx:'\\text{Trouve l\'intrus}',
+    opts:g.items.map(i=>({t:i.t,ok:i.ok})),expl:g.expl};
+}
+
+function nextQ(){
+  const total=duel?TOTAL_DUEL:TOTAL;
+  if(lives<=0||qi>=total)return endGame();
+  qi++;
+  if(duel)turn=(qi-1)%2;
+  cur=genQuestion();
+  $('consigne').textContent=cur.consigne;
+  $('fx').innerHTML=tex(cur.fx);
+  $('choices').innerHTML='';
+  shuffle(cur.opts).forEach(o=>{
+    const b=document.createElement('button');b.className='choice';
+    b.innerHTML=tex(o.t);b.dataset.ok=o.ok;
+    b.onclick=()=>answer(b,o.ok);$('choices').appendChild(b)});
+  $('fb').style.display='none';$('next').classList.add('hidden');
+  upd();startTimer();
+}
+
+function startTimer(){
+  clearInterval(tmr);tleft=TIME;$('timer').style.transform='scaleX(1)';
+  tmr=setInterval(()=>{tleft-=.1;
+    $('timer').style.transform=`scaleX(${Math.max(tleft/TIME,0)})`;
+    if(tleft<=0){clearInterval(tmr);answer(null,false,true)}},100);
+}
+
+function answer(btn,ok,timeout){
+  clearInterval(tmr);
+  document.querySelectorAll('.choice').forEach(b=>{b.disabled=true;if(b.dataset.ok==='true')b.classList.add('ok')});
+  if(ok){
+    combo++;
+    const gain=10+Math.round(tleft)+(combo>=3?combo*2:0);
+    score+=gain;if(duel)pScore[turn]+=gain;
+    show(`✅ <b>Bravo !</b> +${gain} points${combo>=3?' 🔥 série x'+combo:''}<br>${cur.expl}`);
+  }else{
+    combo=0;if(!duel)lives--;
+    if(btn)btn.classList.add('ko');
+    show(`${timeout?'⏰ Temps écoulé !':'❌ Raté !'}${duel?'':' Tu perds une vie.'}<br>${cur.expl}`);
+  }
+  upd();$('next').classList.remove('hidden');
+}
+
+function show(h){
+  $('fb').innerHTML=h.replace(/\$([^$]+)\$/g,(_,m)=>tex(m));
+  $('fb').style.display='block';
+}
+
+function upd(){
+  const L=Math.max(lives,0);
+  $('lives').textContent=duel?'⚔️ Duel':'❤️'.repeat(L)+'🖤'.repeat(3-L);
+  $('score').textContent='Score : '+(duel?pScore[turn]:score);
+  $('combo').textContent='Série : '+combo;
+  $('qn').textContent=qi+'/'+(duel?TOTAL_DUEL:TOTAL);
+  if(duel){
+    $('d1').textContent=`${players[0]} : ${pScore[0]}`;
+    $('d2').textContent=`${players[1]} : ${pScore[1]}`;
+    $('d1').className=turn===0?'active':'';
+    $('d2').className=turn===1?'active':'';
+  }
+}
+
+/* ============ FIN & CLASSEMENT ============ */
+function endGame(){
+  hideAll();$('end').classList.remove('hidden');
+  if(duel){
+    $('saveBox').classList.add('hidden');
+    const [a,b]=pScore;
+    $('endTitle').textContent=a===b?'🤝 Égalité !':`🏆 ${players[a>b?0:1]} gagne !`;
+    $('endScore').textContent=`${players[0]} : ${a} pts  –  ${players[1]} : ${b} pts`;
+    $('endMsg').textContent='Belle bataille mathématique ! ⚔️';
+    return;
+  }
+  $('saveBox').classList.remove('hidden');
+  const win=lives>0;
+  $('endTitle').textContent=win?'🏆 Partie terminée !':'💀 Game Over';
+  $('endScore').textContent='Score final : '+score;
+  $('endMsg').textContent=score>180?'Maître des primitives ! 🧙‍♂️':score>100?'Très bien, continue ! 💪':'Relis le mémo et retente ta chance ! 📚';
+  $('pseudo').value=localStorage.getItem('pseudo')||'';
+}
+
+const modeNames={prim:'Primitives',const:'Constante C',integ:'Intégrale',detec:'Détective'};
+function getScores(){try{return JSON.parse(localStorage.getItem('primScores')||'[]')}catch(e){return[]}}
+function saveScore(){
+  const name=$('pseudo').value.trim()||'Anonyme';
+  localStorage.setItem('pseudo',name);
+  const arr=getScores();
+  arr.push({name,score,mode:modeNames[mode]+(mode==='prim'?' N'+level:''),date:new Date().toLocaleDateString('fr-FR')});
+  arr.sort((a,b)=>b.score-a.score);
+  localStorage.setItem('primScores',JSON.stringify(arr.slice(0,10)));
+  showScores();
+}
+function showScores(){
+  if(!$('game').classList.contains('hidden'))clearInterval(tmr);
+  hideAll();$('scores').classList.remove('hidden');
+  const arr=getScores();
+  $('scoreTable').innerHTML=arr.length?
+   '<table><tr><th>#</th><th>Pseudo</th><th>Mode</th><th>Score</th><th>Date</th></tr>'+
+   arr.map((s,i)=>`<tr><td>${['🥇','🥈','🥉'][i]||i+1}</td><td>${s.name}</td><td>${s.mode}</td><td>${s.score}</td><td>${s.date}</td></tr>`).join('')+'</table>'
+   :'<p class="center" style="margin:20px">Aucun score enregistré pour le moment.</p>';
+}
+function clearScores(){if(confirm('Effacer tout le classement ?')){localStorage.removeItem('primScores');showScores()}}
+
+/* ============ MÉMO ============ */
+$('memo').innerHTML='<b>📘 Mémo : f → F</b><br>'+
+ [['x^n','\\frac{x^{n+1}}{n+1}'],['\\frac1x','\\ln x'],['e^x','e^x'],['\\cos x','\\sin x'],['\\sin x','-\\cos x'],
+  ["u'u^n",'\\frac{u^{n+1}}{n+1}'],["\\frac{u'}{u}",'\\ln|u|'],["u'e^u",'e^u'],["\\frac{u'}{\\sqrt u}",'2\\sqrt u']]
+ .map(([a,b])=>tex(a)+' &nbsp;→&nbsp; '+tex(b)).join('<br>')+
+ '<br><b>∫ :</b> '+tex('\\int_a^b f(x)dx=F(b)-F(a)');
+</script>
+</body>
+</html>
